@@ -10,7 +10,6 @@
 
 ## Виконання завдань
 
-<img width="332" height="40" alt="image" src="https://github.com/user-attachments/assets/2aecd7a0-fd47-4ac0-8d68-fe17c87524e2" />
 
 
 ## Рівень 1
