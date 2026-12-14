@@ -91,6 +91,10 @@ FOR UPDATE блокує рядок до завершення транзакці�
 
 Створено таблицю відкладених операцій та функцію їх виконання.
 
+<img width="678" height="81" alt="image" src="https://github.com/user-attachments/assets/2877c26f-a55f-4025-a275-c2645d787f3d" />
+
+Після виклику execute_scheduled_operations() обидві операції, час яких настав, отримали статус Executed.
+
 ### Крок 3. Складна бізнес-логіка
 <img width="606" height="840" alt="image" src="https://github.com/user-attachments/assets/b42c3d42-dd80-43e1-abf3-b3251faab91b" />
 
