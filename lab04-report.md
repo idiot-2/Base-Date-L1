@@ -55,6 +55,49 @@ ER-діаграма
 ---
 ### Крок 3. Логічне проєктування схеми
 
+#### Таблиця streamer_account
+|Назва змінної|тип|
+|---|---|
+| id | int |
+| streamer_id | int |
+| platform_id | int |
+| nickname | text |
+| platform_user_id | text |
+
+#### Таблиця platform
+|Назва змінної|тип|
+|---|---|
+| id | int |
+| name | text |
+
+#### Таблиця streamer
+|Назва змінної|тип|
+|---|---|
+| id | int |
+| name | text |
+
+#### Таблиця stream
+|Назва змінної|тип|
+|---|---|
+| id | int |
+| account_id | int |
+| title | text |
+| started_at | timestamp |
+
+#### Таблиця stream_category
+|Назва змінної|тип|
+|---|---|
+| stream_id | int |
+| category_id | int |
+
+#### Таблиця category
+|Назва змінної|тип|
+|---|---|
+| id | int |
+| name | text |
+
+
+
 
 
 
