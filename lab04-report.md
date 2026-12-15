@@ -15,4 +15,4 @@
 ## Рівень 1
 
 ### Крок 1. Створення структури бази даних
-<img width="1145" height="629" alt="image" src="https://github.com/user-attachments/assets/e11fe1df-ab13-47b7-90cd-35a7b038bf53" />
+<img width="1149" height="663" alt="image" src="https://github.com/user-attachments/assets/d9a426d8-d369-43f8-8b50-cc931fce27b5" />
