@@ -119,8 +119,9 @@ ER-діаграма
 <img width="634" height="748" alt="image" src="https://github.com/user-attachments/assets/f8472616-9c60-483f-95d4-04074e6eeaab" />
 
 
-
-
+---
+### Крок 5. Наповнення тестовими даними
+<img width="563" height="774" alt="image" src="https://github.com/user-attachments/assets/7ff1a484-44c7-42e9-8daf-a3602abe4cdf" />
 
 
 
