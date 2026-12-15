@@ -432,6 +432,182 @@ END;
 $$ LANGUAGE plpgsql;
 ```
 
+Процедура add_stream_with_categories додає стрім і прив'язує до нього список категорій. Якщо категорії не існує, вона створюється. Перевіряє існування акаунта та непорожню назву.
+
+Процедура add_streamer_with_account в одній операції створює стрімера та його перший акаунт на вказаній платформі. Обробляє помилки: невідома платформа, дублювання нікнейма.
+
+Процедура get_streamer_statistics повертає кількість акаунтів, стрімів, дати першого й останнього стріму та кількість різних категорій стрімера по всіх платформах.
+
+
+---
+### Крок 8. Створення тригерів
+```sql
+-- Таблиця аудиту змін у стрімах
+CREATE TABLE stream_audit (
+    audit_id SERIAL PRIMARY KEY,
+    stream_id INT,
+    operation TEXT NOT NULL,
+    old_title TEXT,
+    new_title TEXT,
+    old_started_at TIMESTAMP,
+    new_started_at TIMESTAMP,
+    changed_by TEXT DEFAULT current_user,
+    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Тригер 1: логування зміни та видалення стрімів
+CREATE OR REPLACE FUNCTION log_stream_changes()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.title IS DISTINCT FROM NEW.title
+           OR OLD.started_at IS DISTINCT FROM NEW.started_at THEN
+            INSERT INTO stream_audit (stream_id, operation, old_title, new_title,
+                                      old_started_at, new_started_at)
+            VALUES (OLD.id, 'UPDATE', OLD.title, NEW.title,
+                    OLD.started_at, NEW.started_at);
+        END IF;
+        RETURN NEW;
+    ELSIF TG_OP = 'DELETE' THEN
+        INSERT INTO stream_audit (stream_id, operation, old_title, old_started_at)
+        VALUES (OLD.id, 'DELETE', OLD.title, OLD.started_at);
+        RETURN OLD;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER stream_audit_trigger
+AFTER UPDATE OR DELETE ON stream
+FOR EACH ROW
+EXECUTE FUNCTION log_stream_changes();
+
+
+-- Тригер 2: валідація даних стріму перед вставкою/оновленням
+CREATE OR REPLACE FUNCTION validate_stream_data()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.title := trim(NEW.title);
+
+    IF NEW.title = '' THEN
+        RAISE EXCEPTION 'Назва стріму не може бути порожньою';
+    END IF;
+
+    -- запас у 1 день на різницю часових поясів
+    IF NEW.started_at > CURRENT_TIMESTAMP + INTERVAL '1 day' THEN
+        RAISE EXCEPTION 'Час початку стріму не може бути в майбутньому (%)', NEW.started_at;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER stream_validate_trigger
+BEFORE INSERT OR UPDATE ON stream
+FOR EACH ROW
+EXECUTE FUNCTION validate_stream_data();
+
+
+-- Тригер 3: нормалізація даних акаунта
+CREATE OR REPLACE FUNCTION normalize_account_data()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.nickname := trim(NEW.nickname);
+
+    IF NEW.nickname = '' THEN
+        RAISE EXCEPTION 'Нікнейм не може бути порожнім';
+    END IF;
+
+    -- порожній рядок замість ID платформи перетворюємо на NULL
+    IF NEW.platform_user_id IS NOT NULL AND trim(NEW.platform_user_id) = '' THEN
+        NEW.platform_user_id := NULL;
+    ELSE
+        NEW.platform_user_id := trim(NEW.platform_user_id);
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER account_normalize_trigger
+BEFORE INSERT OR UPDATE ON streamer_account
+FOR EACH ROW
+EXECUTE FUNCTION normalize_account_data();
+```
+
+Тригер stream_audit_trigger після зміни або видалення стріму записує в таблицю stream_audit стару та нову назву, час початку, користувача і час операції.
+
+Тригер stream_validate_trigger перед вставкою чи оновленням стріму обрізає пробіли в назві, забороняє порожню назву та час початку в майбутньому.
+
+Тригер account_normalize_trigger перед збереженням акаунта обрізає пробіли в нікнеймі, забороняє порожній нікнейм і замінює порожній ID платформи на NULL.
+
+
+---
+### Крок 9. Створення представлень
+```sql
+-- Представлення 1: стріми з повною інформацією (стрімер, платформа, категорії)
+CREATE OR REPLACE VIEW stream_details AS
+SELECT s.id AS stream_id,
+       s.title,
+       s.started_at,
+       sr.id AS streamer_id,
+       sr.name AS streamer_name,
+       p.name AS platform_name,
+       sa.nickname,
+       COALESCE(STRING_AGG(c.name, ', ' ORDER BY c.name), '') AS categories
+FROM stream s
+INNER JOIN streamer_account sa ON sa.id = s.account_id
+INNER JOIN streamer sr ON sr.id = sa.streamer_id
+INNER JOIN platform p ON p.id = sa.platform_id
+LEFT JOIN stream_category sc ON sc.stream_id = s.id
+LEFT JOIN category c ON c.id = sc.category_id
+GROUP BY s.id, s.title, s.started_at, sr.id, sr.name, p.name, sa.nickname;
+
+
+-- Представлення 2: статистика по стрімерах (усі платформи разом)
+CREATE OR REPLACE VIEW streamer_statistics AS
+SELECT sr.id AS streamer_id,
+       sr.name AS streamer_name,
+       COUNT(DISTINCT sa.id) AS accounts_count,
+       COUNT(DISTINCT s.id) AS streams_count,
+       MIN(s.started_at) AS first_stream,
+       MAX(s.started_at) AS last_stream
+FROM streamer sr
+LEFT JOIN streamer_account sa ON sa.streamer_id = sr.id
+LEFT JOIN stream s ON s.account_id = sa.id
+GROUP BY sr.id, sr.name;
+
+
+-- Представлення 3: популярність категорій
+CREATE OR REPLACE VIEW category_popularity AS
+SELECT c.id AS category_id,
+       c.name AS category_name,
+       COUNT(DISTINCT sc.stream_id) AS streams_count,
+       COUNT(DISTINCT sa.streamer_id) AS streamers_count
+FROM category c
+LEFT JOIN stream_category sc ON sc.category_id = c.id
+LEFT JOIN stream s ON s.id = sc.stream_id
+LEFT JOIN streamer_account sa ON sa.id = s.account_id
+GROUP BY c.id, c.name;
+```
+
+Представлення stream_details об'єднує стріми зі стрімером, платформою, нікнеймом та списком категорій в одному рядку. Спрощує вибірку, яка інакше потребує п'яти з'єднань таблиць.
+
+Представлення streamer_statistics показує для кожного стрімера кількість акаунтів і стрімів та дати першого й останнього стріму по всіх платформах.
+
+Представлення category_popularity показує, у скількох стрімах і в скількох різних стрімерів зустрічається кожна категорія.
+
+
+---
+### Крок 10. Розробка консольного застосунку
+
+
+
+
+
+
+
+
 
 
 
