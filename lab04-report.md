@@ -59,8 +59,8 @@ ER-діаграма
 |Назва змінної|Тип|Ключ|Обмеження|
 |---|---|---|---|
 | id | int | pk | increment |
-| streamer_id | int |  | not null |
-| platform_id | int |  | not null |
+| streamer_id | int | FK → streamer.id | not null |
+| platform_id | int | FK → platform.id | not null |
 | nickname | text |  | not null |
 | platform_user_id | text |  |  |
 
@@ -80,15 +80,15 @@ ER-діаграма
 |Назва змінної|Тип|Ключ|Обмеження|
 |---|---|---|---|
 | id | int | pk | increment |
-| account_id | int |  | not null |
+| account_id | int | FK → streamer_account.id | not null |
 | title | text |  |  |
-| started_at | timestamp |  |  |
+| started_at | timestamp |  | not null |
 
 #### Таблиця stream_category
 |Назва змінної|Тип|Ключ|Обмеження|
 |---|---|---|---|
-| stream_id | int |  | not null |
-| category_id | int |  | not null |
+| stream_id | int | PK, FK → stream.id | not null |
+| category_id | int | PK, FK → category.id | not null |
 
 #### Таблиця category
 |Назва змінної|Тип|Ключ|Обмеження|
