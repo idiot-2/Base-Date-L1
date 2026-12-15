@@ -56,45 +56,45 @@ ER-діаграма
 ### Крок 3. Логічне проєктування схеми
 
 #### Таблиця streamer_account
-|Назва змінної|тип|
-|---|---|
-| id | int |
-| streamer_id | int |
-| platform_id | int |
-| nickname | text |
-| platform_user_id | text |
+|Назва змінної|Тип|Ключ|Обмеження|
+|---|---|---|---|
+| id | int | pk | increment |
+| streamer_id | int |  | not null |
+| platform_id | int |  | not null |
+| nickname | text |  | not null |
+| platform_user_id | text |  |  |
 
 #### Таблиця platform
-|Назва змінної|тип|
-|---|---|
-| id | int |
-| name | text |
+|Назва змінної|Тип|Ключ|Обмеження|
+|---|---|---|---|
+| id | int | pk | increment |
+| name | text |  | not null, unique |
 
 #### Таблиця streamer
-|Назва змінної|тип|
-|---|---|
-| id | int |
-| name | text |
+|Назва змінної|Тип|Ключ|Обмеження|
+|---|---|---|---|
+| id | int | pk | increment |
+| name | text |  | not null |
 
 #### Таблиця stream
-|Назва змінної|тип|
-|---|---|
-| id | int |
-| account_id | int |
-| title | text |
-| started_at | timestamp |
+|Назва змінної|Тип|Ключ|Обмеження|
+|---|---|---|---|
+| id | int | pk | increment |
+| account_id | int |  | not null |
+| title | text |  |  |
+| started_at | timestamp |  |  |
 
 #### Таблиця stream_category
-|Назва змінної|тип|
-|---|---|
-| stream_id | int |
-| category_id | int |
+|Назва змінної|Тип|Ключ|Обмеження|
+|---|---|---|---|
+| stream_id | int |  | not null |
+| category_id | int |  | not null |
 
 #### Таблиця category
-|Назва змінної|тип|
-|---|---|
-| id | int |
-| name | text |
+|Назва змінної|Тип|Ключ|Обмеження|
+|---|---|---|---|
+| id | int | pk | increment |
+| name | text |  | not null, unique |
 
 
 
