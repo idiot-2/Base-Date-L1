@@ -14,5 +14,7 @@
 
 ## Рівень 1
 
-### Крок 1. Створення структури бази даних
+### Крок 1. Аналіз предметної області та вибір теми
+
+
 <img width="1149" height="663" alt="image" src="https://github.com/user-attachments/assets/d9a426d8-d369-43f8-8b50-cc931fce27b5" />
