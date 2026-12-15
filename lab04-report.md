@@ -98,10 +98,23 @@ ER-діаграма
 | id | int | pk | increment |
 | name | text |  | not null, unique |
 
+#### Зв'язки
+- streamer 1:N streamer_account
+- platform 1:N streamer_account
+- streamer_account 1:N stream
+- stream M:N category (через проміжну таблицю stream_category)
+
+#### Перевірка нормальних форм
+- 1НФ: усі атрибути атомарні, списків значень в одному полі немає. Категорії стріму винесені в окрему таблицю.
+- 2НФ: складений ключ є лише в stream_category, неключових атрибутів там немає, тому часткових залежностей немає. В інших таблицях ключ простий.
+- 3НФ: транзитивних залежностей немає. У stream немає стрімера й платформи, вони визначаються через account_id. Назви платформ і категорій винесені в довідники й не дублюються.
+
+#### Логічна схема
+<img width="1149" height="663" alt="image" src="https://github.com/user-attachments/assets/d9a426d8-d369-43f8-8b50-cc931fce27b5" />
 
 
-
-
+---
+### Крок 4. Реалізація бази даних в PostgreSQL
 
 
 
