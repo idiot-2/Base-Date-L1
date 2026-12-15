@@ -116,44 +116,321 @@ ER-діаграма
 ---
 ### Крок 4. Реалізація бази даних в PostgreSQL
 
-<img width="634" height="748" alt="image" src="https://github.com/user-attachments/assets/f8472616-9c60-483f-95d4-04074e6eeaab" />
+```sql
+CREATE TABLE streamer (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE platform (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE streamer_account (
+    id SERIAL PRIMARY KEY,
+    streamer_id INT NOT NULL REFERENCES streamer(id) ON DELETE CASCADE,
+    platform_id INT NOT NULL REFERENCES platform(id),
+    nickname TEXT NOT NULL,
+    platform_user_id TEXT,
+    UNIQUE (platform_id, nickname)
+);
+
+CREATE TABLE stream (
+    id SERIAL PRIMARY KEY,
+    account_id INT NOT NULL REFERENCES streamer_account(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    started_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE category (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE stream_category (
+    stream_id INT NOT NULL REFERENCES stream(id) ON DELETE CASCADE,
+    category_id INT NOT NULL REFERENCES category(id),
+    PRIMARY KEY (stream_id, category_id)
+);
+
+CREATE INDEX idx_streamer_account_streamer_id ON streamer_account(streamer_id);
+CREATE INDEX idx_stream_account_id ON stream(account_id);
+CREATE INDEX idx_stream_started_at ON stream(started_at);
+```
 
 
 ---
 ### Крок 5. Наповнення тестовими даними
-<img width="563" height="774" alt="image" src="https://github.com/user-attachments/assets/7ff1a484-44c7-42e9-8daf-a3602abe4cdf" />
+```sql
+INSERT INTO streamer (name) VALUES
+('qeqoqeq'),
+('akane_iwawwa'),
+('RUINA911'),
+('jeneveli'),
+('serega_pirat'),
+('tyankahikka');
+
+INSERT INTO platform (name) VALUES
+('Twitch'),
+('YouTube'),
+('Kick'),
+('Trovo'),
+('GoodGame'),
+('WASD');
+
+INSERT INTO category (name) VALUES
+('Just Chatting'),
+('Minecraft'),
+('Dota 2'),
+('Rust'),
+('Valheim'),
+('GTA V'),
+('Noita'),
+('ELDEN RING'),
+('Chess'),
+('Valorant');
+
+INSERT INTO streamer_account (streamer_id, platform_id, nickname, platform_user_id) VALUES
+(1, 1, 'qeqoqeq', '1548754645'),
+(1, 2, 'qeqoqeq_ofichal_2', NULL),
+(2, 1, 'akane_iwawwa', '722263361'),
+(3, 1, 'RUINA911', '966828467'),
+(4, 1, 'jeneveli', '1006549374'),
+(4, 3, 'jeneveli_kick', NULL),
+(5, 1, 'serega_pirat', '83644032'),
+(6, 1, 'tyankahikka', '432043888');
+
+INSERT INTO stream (account_id, title, started_at) VALUES
+(1, 'Продал мерч и стал неприлично богатым', '2026-08-05 18:00'),
+(2, 'всем привет я новичок в иньтернете ꕀ ໒꒱ 🐖🐖', '2026-11-19 17:01'),
+(3, 'Каникулы❌', '2026-10-29 23:00'),
+(4, 'куда я пропадала на 5 месяцев', '2026-09-07 21:26'),
+(5, 'новогодний билли', '2026-12-09 19:17'),
+(6, '彡☆ я хочу быть 2д и не выходить из дома // !тг', '2026-12-13 20:18');
+
+INSERT INTO stream_category (stream_id, category_id) VALUES
+(1, 1), (1, 2),
+(2, 1),
+(3, 3),
+(4, 2),
+(5, 2), (5, 1),
+(6, 8);
+```
 
 
+---
+### Крок 6. Створення SQL-запитів
+```sql
+-- Запит 1 (проста вибірка): стріми, що почалися після 1 жовтня 2026, від нових до старих
+SELECT title, started_at
+FROM stream
+WHERE started_at >= '2026-10-01'
+ORDER BY started_at DESC;
+```
+
+<img width="490" height="138" alt="image" src="https://github.com/user-attachments/assets/93002d0f-0daa-4433-85f5-c78c007d1878" />
 
 
+```sql
+-- Запит 2 (JOIN): хто, де і що стрімив
+SELECT sr.name AS streamer,
+       p.name AS platform,
+       sa.nickname,
+       s.title,
+       s.started_at
+FROM stream s
+INNER JOIN streamer_account sa ON sa.id = s.account_id
+INNER JOIN streamer sr ON sr.id = sa.streamer_id
+INNER JOIN platform p ON p.id = sa.platform_id
+ORDER BY s.started_at;
+```
+
+<img width="755" height="177" alt="image" src="https://github.com/user-attachments/assets/b8b26afd-caac-4a63-b783-b139e936daf4" />
 
 
+```sql
+-- Запит 3 (агрегатний): кількість стрімів у кожного стрімера (включно з нулем)
+SELECT sr.name,
+       COUNT(s.id) AS streams_count,
+       MIN(s.started_at) AS first_stream,
+       MAX(s.started_at) AS last_stream
+FROM streamer sr
+LEFT JOIN streamer_account sa ON sa.streamer_id = sr.id
+LEFT JOIN stream s ON s.account_id = sa.id
+GROUP BY sr.id, sr.name
+ORDER BY streams_count DESC;
+```
+
+<img width="576" height="174" alt="image" src="https://github.com/user-attachments/assets/bdc49a7c-0ea9-4773-a5fa-8ab704752429" />
 
 
+```sql
+-- Запит 4 (підзапит): стрімери, які мають більше одного акаунта
+SELECT name
+FROM streamer
+WHERE id IN (
+    SELECT streamer_id
+    FROM streamer_account
+    GROUP BY streamer_id
+    HAVING COUNT(*) > 1
+);
+```
+
+<img width="109" height="81" alt="image" src="https://github.com/user-attachments/assets/b7bb82f5-423c-4b40-a283-968b216f10bb" />
 
 
+```sql
+-- Запит 5 (кілька JOIN + агрегація): стріми зі списком категорій в одному рядку
+SELECT s.id,
+       s.title,
+       STRING_AGG(c.name, ', ' ORDER BY c.name) AS categories
+FROM stream s
+INNER JOIN stream_category sc ON sc.stream_id = s.id
+INNER JOIN category c ON c.id = sc.category_id
+GROUP BY s.id, s.title
+ORDER BY s.id;
+```
+
+<img width="537" height="179" alt="image" src="https://github.com/user-attachments/assets/4615e8c2-7fce-44e1-b4b9-b90cd80c30c7" />
 
 
+```sql
+-- Запит 6 (агрегатний): популярність категорій
+SELECT c.name, COUNT(sc.stream_id) AS streams_count
+FROM category c
+LEFT JOIN stream_category sc ON sc.category_id = c.id
+GROUP BY c.id, c.name
+ORDER BY streams_count DESC, c.name;
+```
+
+<img width="223" height="270" alt="image" src="https://github.com/user-attachments/assets/a99ea55c-ce9f-4897-80f8-1dc8da649628" />
 
 
+```sql
+-- Запит 7 (підзапит): платформи, на яких немає жодного акаунта
+SELECT name
+FROM platform
+WHERE id NOT IN (SELECT platform_id FROM streamer_account);
+```
+
+<img width="125" height="114" alt="image" src="https://github.com/user-attachments/assets/4803c86f-fa4e-4bad-97cb-02dfcae6648d" />
 
 
+---
+### Крок 7. Створення збережених процедур
+
+```sql
+-- Процедура 1: додавання стріму разом з категоріями
+-- Якщо категорії ще немає, вона створюється автоматично
+CREATE OR REPLACE FUNCTION add_stream_with_categories(
+    p_account_id INT,
+    p_title TEXT,
+    p_started_at TIMESTAMP,
+    p_categories TEXT[]
+) RETURNS INT AS $$
+DECLARE
+    v_stream_id INT;
+    v_category_id INT;
+    v_cat_name TEXT;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM streamer_account WHERE id = p_account_id) THEN
+        RAISE EXCEPTION 'Акаунт з id % не існує', p_account_id;
+    END IF;
+
+    IF p_title IS NULL OR length(trim(p_title)) = 0 THEN
+        RAISE EXCEPTION 'Назва стріму не може бути порожньою';
+    END IF;
+
+    INSERT INTO stream (account_id, title, started_at)
+    VALUES (p_account_id, p_title, p_started_at)
+    RETURNING id INTO v_stream_id;
+
+    FOREACH v_cat_name IN ARRAY COALESCE(p_categories, ARRAY[]::TEXT[]) LOOP
+        v_cat_name := trim(v_cat_name);
+        CONTINUE WHEN v_cat_name = '';
+
+        SELECT id INTO v_category_id FROM category WHERE name = v_cat_name;
+
+        IF v_category_id IS NULL THEN
+            INSERT INTO category (name) VALUES (v_cat_name)
+            RETURNING id INTO v_category_id;
+        END IF;
+
+        INSERT INTO stream_category (stream_id, category_id)
+        VALUES (v_stream_id, v_category_id)
+        ON CONFLICT DO NOTHING;
+    END LOOP;
+
+    RETURN v_stream_id;
+END;
+$$ LANGUAGE plpgsql;
 
 
+-- Процедура 2: додавання нового стрімера разом з першим акаунтом
+CREATE OR REPLACE FUNCTION add_streamer_with_account(
+    p_streamer_name TEXT,
+    p_platform_name TEXT,
+    p_nickname TEXT,
+    p_platform_user_id TEXT DEFAULT NULL
+) RETURNS INT AS $$
+DECLARE
+    v_platform_id INT;
+    v_streamer_id INT;
+    v_account_id INT;
+BEGIN
+    SELECT id INTO v_platform_id FROM platform WHERE name = p_platform_name;
+
+    IF v_platform_id IS NULL THEN
+        RAISE EXCEPTION 'Платформу "%" не знайдено', p_platform_name;
+    END IF;
+
+    INSERT INTO streamer (name) VALUES (p_streamer_name)
+    RETURNING id INTO v_streamer_id;
+
+    INSERT INTO streamer_account (streamer_id, platform_id, nickname, platform_user_id)
+    VALUES (v_streamer_id, v_platform_id, p_nickname, p_platform_user_id)
+    RETURNING id INTO v_account_id;
+
+    RETURN v_account_id;
+EXCEPTION
+    WHEN unique_violation THEN
+        RAISE EXCEPTION 'Нікнейм "%" вже існує на платформі "%"', p_nickname, p_platform_name;
+END;
+$$ LANGUAGE plpgsql;
 
 
+-- Процедура 3: статистика стрімера по всіх його акаунтах
+CREATE OR REPLACE FUNCTION get_streamer_statistics(p_streamer_id INT)
+RETURNS TABLE(
+    streamer_name TEXT,
+    accounts_count INT,
+    streams_count INT,
+    first_stream TIMESTAMP,
+    last_stream TIMESTAMP,
+    categories_count INT
+) AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM streamer WHERE id = p_streamer_id) THEN
+        RAISE EXCEPTION 'Стрімера з id % не існує', p_streamer_id;
+    END IF;
 
-
-
-
-
-
-
-
-
-
-
-
+    RETURN QUERY
+    SELECT sr.name,
+           COUNT(DISTINCT sa.id)::INT,
+           COUNT(DISTINCT s.id)::INT,
+           MIN(s.started_at),
+           MAX(s.started_at),
+           COUNT(DISTINCT sc.category_id)::INT
+    FROM streamer sr
+    LEFT JOIN streamer_account sa ON sa.streamer_id = sr.id
+    LEFT JOIN stream s ON s.account_id = sa.id
+    LEFT JOIN stream_category sc ON sc.stream_id = s.id
+    WHERE sr.id = p_streamer_id
+    GROUP BY sr.id, sr.name;
+END;
+$$ LANGUAGE plpgsql;
+```
 
 
 
