@@ -116,6 +116,7 @@ ER-діаграма
 ---
 ### Крок 4. Реалізація бази даних в PostgreSQL
 
+<img width="634" height="748" alt="image" src="https://github.com/user-attachments/assets/f8472616-9c60-483f-95d4-04074e6eeaab" />
 
 
 
