@@ -117,3 +117,257 @@ ORDER BY pg_relation_size(indexname::regclass) DESC;
 ```
 
 <img width="268" height="202" alt="image" src="https://github.com/user-attachments/assets/71c4d2cf-d193-49d1-a29a-979e7d4c5d32" />
+
+
+---
+### Крок 4. Створення представлень
+```sql
+-- Представлення 1 (просте, з фільтром): стріми за останні 30 днів
+CREATE OR REPLACE VIEW recent_streams AS
+SELECT s.id AS stream_id,
+       s.title,
+       s.started_at,
+       sr.name AS streamer_name,
+       p.name AS platform_name
+FROM stream s
+INNER JOIN streamer_account sa ON sa.id = s.account_id
+INNER JOIN streamer sr ON sr.id = sa.streamer_id
+INNER JOIN platform p ON p.id = sa.platform_id
+WHERE s.started_at >= now() - INTERVAL '30 days';
+
+
+-- Представлення 2 (складне, з агрегацією): активність по місяцях і платформах
+CREATE OR REPLACE VIEW monthly_stream_stats AS
+SELECT date_trunc('month', s.started_at)::date AS month,
+       p.name AS platform_name,
+       COUNT(*) AS streams_count,
+       COUNT(DISTINCT sa.streamer_id) AS active_streamers,
+       ROUND(COUNT(*)::numeric / COUNT(DISTINCT sa.streamer_id), 2) AS streams_per_streamer
+FROM stream s
+INNER JOIN streamer_account sa ON sa.id = s.account_id
+INNER JOIN platform p ON p.id = sa.platform_id
+GROUP BY 1, p.name;
+```
+
+```sql
+SELECT * FROM recent_streams ORDER BY started_at DESC LIMIT 10;
+```
+
+<img width="612" height="268" alt="image" src="https://github.com/user-attachments/assets/3f45523b-d0a5-48e0-979c-f8ebbf48f897" />
+
+```sql
+SELECT * FROM monthly_stream_stats ORDER BY month DESC, streams_count DESC LIMIT 12;
+```
+
+<img width="579" height="311" alt="image" src="https://github.com/user-attachments/assets/19c8ac62-c923-4235-b208-1b53ac45b190" />
+
+Представлення recent_streams повертає стріми за останні 30 днів разом зі стрімером і платформою. Воно приховує чотири з'єднання таблиць і умову за датою, тому типовий запит зводиться до SELECT * FROM recent_streams.
+
+Представлення monthly_stream_stats агрегує дані по місяцях і платформах: кількість стрімів, кількість різних активних стрімерів і середню кількість стрімів на стрімера. Воно призначене для аналітики й звітів та інкапсулює складний запит з групуванням. Додатково в базі наявні представлення stream_details, streamer_statistics і category_popularity, створені в лабораторній роботі №4.
+
+
+---
+### Крок 5. Реалізація тригерів
+
+```sql
+-- Таблиця журналу змін
+CREATE TABLE audit_log (
+    log_id SERIAL PRIMARY KEY,
+    table_name TEXT NOT NULL,
+    operation TEXT NOT NULL CHECK (operation IN ('INSERT', 'UPDATE', 'DELETE')),
+    record_id INT,
+    old_values JSONB,
+    new_values JSONB,
+    changed_by TEXT NOT NULL DEFAULT current_user,
+    changed_at TIMESTAMP NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_audit_log_table_changed ON audit_log (table_name, changed_at);
+
+
+-- Універсальна функція аудиту: працює для будь-якої таблиці зі стовпцем id
+CREATE OR REPLACE FUNCTION audit_changes()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO audit_log (table_name, operation, record_id, new_values)
+        VALUES (TG_TABLE_NAME, TG_OP, (to_jsonb(NEW)->>'id')::int, to_jsonb(NEW));
+        RETURN NEW;
+
+    ELSIF TG_OP = 'UPDATE' THEN
+        -- не логуємо "порожні" оновлення, де нічого не змінилось
+        IF to_jsonb(OLD) IS DISTINCT FROM to_jsonb(NEW) THEN
+            INSERT INTO audit_log (table_name, operation, record_id, old_values, new_values)
+            VALUES (TG_TABLE_NAME, TG_OP, (to_jsonb(NEW)->>'id')::int,
+                    to_jsonb(OLD), to_jsonb(NEW));
+        END IF;
+        RETURN NEW;
+
+    ELSIF TG_OP = 'DELETE' THEN
+        INSERT INTO audit_log (table_name, operation, record_id, old_values)
+        VALUES (TG_TABLE_NAME, TG_OP, (to_jsonb(OLD)->>'id')::int, to_jsonb(OLD));
+        RETURN OLD;
+    END IF;
+
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+
+-- Лабораторна 04 мала простіший журнал лише для стрімів: тепер його замінює audit_log,
+-- тому старий тригер видаляємо, щоб зміни не логувалися двічі (таблиця stream_audit лишається)
+DROP TRIGGER IF EXISTS stream_audit_trigger ON stream;
+
+CREATE TRIGGER trg_audit_streamer
+AFTER INSERT OR UPDATE OR DELETE ON streamer
+FOR EACH ROW EXECUTE FUNCTION audit_changes();
+
+CREATE TRIGGER trg_audit_streamer_account
+AFTER INSERT OR UPDATE OR DELETE ON streamer_account
+FOR EACH ROW EXECUTE FUNCTION audit_changes();
+
+CREATE TRIGGER trg_audit_stream
+AFTER INSERT OR UPDATE OR DELETE ON stream
+FOR EACH ROW EXECUTE FUNCTION audit_changes();
+
+CREATE TRIGGER trg_audit_category
+AFTER INSERT OR UPDATE OR DELETE ON category
+FOR EACH ROW EXECUTE FUNCTION audit_changes();
+
+
+-- Тригер валідації: ім'я стрімера
+CREATE OR REPLACE FUNCTION validate_streamer_name()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.name := trim(NEW.name);
+
+    IF NEW.name = '' THEN
+        RAISE EXCEPTION 'Ім''я стрімера не може бути порожнім'
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF length(NEW.name) > 100 THEN
+        RAISE EXCEPTION 'Ім''я стрімера не може бути довшим за 100 символів (зараз %)', length(NEW.name)
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_validate_streamer
+BEFORE INSERT OR UPDATE ON streamer
+FOR EACH ROW EXECUTE FUNCTION validate_streamer_name();
+```
+
+
+```sql
+INSERT INTO streamer (name) VALUES ('audit_test');
+UPDATE streamer SET name = 'audit_test_2' WHERE name = 'audit_test';
+DELETE FROM streamer WHERE name = 'audit_test_2';
+
+SELECT log_id, table_name, operation, record_id, old_values, new_values, changed_by, changed_at
+FROM audit_log
+ORDER BY log_id DESC
+LIMIT 5;
+```
+
+<img width="972" height="113" alt="image" src="https://github.com/user-attachments/assets/6e332087-eb93-4689-8480-e065113059b3" />
+
+Для логування змін створено таблицю audit_log, що зберігає назву таблиці, тип операції (INSERT, UPDATE, DELETE), ідентифікатор запису, старі та нові значення у форматі JSONB, користувача та час операції. Універсальна функція audit_changes() визначає тип події через змінну TG_OP, назву таблиці через TG_TABLE_NAME і не записує оновлення, що не змінили жодного значення. Тригери AFTER INSERT OR UPDATE OR DELETE підключено до таблиць streamer, streamer_account, stream і category.
+
+Для валідації даних створено BEFORE-тригер trg_validate_streamer: він обрізає зайві пробіли, відхиляє порожнє або надто довге ім'я стрімера повідомленням із кодом check_violation, і запис у таблицю не потрапляє.
+
+
+---
+### Крок 6. Керування користувачами та правами
+Для демонстрації розмежування доступу створено користувача `report_viewer`, якому дозволено лише читання частини даних.
+
+```sql
+CREATE USER report_viewer WITH PASSWORD '********';
+
+GRANT CONNECT ON DATABASE stream_archive TO report_viewer;
+GRANT USAGE ON SCHEMA public TO report_viewer;
+
+GRANT SELECT ON streamer, platform, category, stream, stream_category TO report_viewer;
+GRANT SELECT (id, streamer_id, platform_id, nickname) ON streamer_account TO report_viewer;
+
+GRANT SELECT ON recent_streams, monthly_stream_stats,
+                stream_details, streamer_statistics, category_popularity
+TO report_viewer;
+```
+
+### Таблиця прав
+
+| Об'єкт | Права `report_viewer` |
+|---|---|
+| База `stream_archive` | CONNECT |
+| Схема `public` | USAGE |
+| `streamer`, `platform`, `category`, `stream`, `stream_category` | SELECT |
+| `streamer_account` | SELECT лише для стовпців `id`, `streamer_id`, `platform_id`, `nickname` |
+| Представлення (5 штук) | SELECT |
+| `audit_log`, `stream_audit` | немає доступу |
+| Усі таблиці | немає INSERT, UPDATE, DELETE |
+
+### Перевірка
+
+Під користувачем `report_viewer` виконано такі операції:
+
+| Операція | Результат |
+|---|---|
+| `SELECT * FROM recent_streams` | виконується |
+| `SELECT id, nickname FROM streamer_account` | виконується |
+| `INSERT INTO streamer ...` | `permission denied` |
+| `UPDATE stream ...` | `permission denied` |
+| `DELETE FROM category ...` | `permission denied` |
+| `SELECT * FROM audit_log` | `permission denied` |
+| `SELECT platform_user_id FROM streamer_account` | `permission denied` |
+| `CREATE TABLE ...` | `permission denied` |
+
+<img width="927" height="426" alt="image" src="https://github.com/user-attachments/assets/1b9e1b6f-990c-4045-9677-520f9f036326" />
+
+<img width="521" height="218" alt="image" src="https://github.com/user-attachments/assets/3cb8ab41-d1ac-4f7c-a0af-ea9a9353e1ab" />
+
+<img width="486" height="207" alt="image" src="https://github.com/user-attachments/assets/23110a74-bf06-41b7-8fec-47a20228c7d9" />
+
+<img width="514" height="182" alt="image" src="https://github.com/user-attachments/assets/8a406ae9-faf9-4667-a0fd-e45979b80de5" />
+
+
+---
+### Крок 7. Резервне копіювання
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
