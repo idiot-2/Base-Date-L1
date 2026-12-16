@@ -93,6 +93,10 @@ GROUP BY date_trunc('month', s.started_at)
 ORDER BY month;
 ```
 
+[explain_bafore_q1.txt](https://github.com/user-attachments/files/36413729/explain_bafore_q1.txt)
+[explain_bafore_q2.txt](https://github.com/user-attachments/files/36413730/explain_bafore_q2.txt)
+[explain_bafore_q3.txt](https://github.com/user-attachments/files/36413731/explain_bafore_q3.txt)
+
 
 ---
 ### Крок 3. Створення індексів для оптимізації
@@ -107,6 +111,10 @@ ON stream USING gin (title gin_trgm_ops);
 CREATE INDEX idx_stream_account_started
 ON stream (account_id, started_at);
 ```
+
+[explain_after_q2.txt](https://github.com/user-attachments/files/36413740/explain_after_q2.txt)
+[explain_after_q3.txt](https://github.com/user-attachments/files/36413741/explain_after_q3.txt)
+[explain_after_q1.txt](https://github.com/user-attachments/files/36413739/explain_after_q1.txt)
 
 #### Порівняльна таблиця продуктивності (до та після індексації)
 
