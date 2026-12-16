@@ -118,7 +118,7 @@ ORDER BY pg_relation_size(indexname::regclass) DESC;
 
 <img width="268" height="202" alt="image" src="https://github.com/user-attachments/assets/71c4d2cf-d193-49d1-a29a-979e7d4c5d32" />
 
-
+## Рівень 2
 ---
 ### Крок 4. Створення представлень
 ```sql
@@ -336,9 +336,13 @@ TO report_viewer;
 ---
 ### Крок 7. Резервне копіювання
 
+<img width="1141" height="419" alt="image" src="https://github.com/user-attachments/assets/07360a97-f6f2-4b57-98e0-7570fa486cb9" />
 
+<img width="779" height="211" alt="image" src="https://github.com/user-attachments/assets/cf06da3e-9e00-4db8-bb43-e7164862cb9b" />
 
+<img width="809" height="363" alt="image" src="https://github.com/user-attachments/assets/dc52900c-9631-41de-bcd4-9b45d395103a" />
 
+Для резервного копіювання використано утиліту pg_dump, що виконувалась усередині Docker-контейнера. Створено дві копії: у стисненому custom-форматі (-F c, розмір 5 МБ) для відновлення командою pg_restore та у вигляді SQL-скрипта (розмір 18 МБ). Для перевірки відновлення створено порожню базу test_restore, до якої відновлено копію командою pg_restore --no-owner. Порівняння кількості записів в основній і відновленій базах (стрімерів, акаунтів, стрімів, зв'язків із категоріями, записів журналу аудиту) показало повний збіг. Також перевірено наявність таблиць, представлень та індексів у відновленій базі. Резервна копія містить структуру й дані бази, але не містить ролей сервера, які зберігаються на рівні кластера й потребують окремого копіювання (pg_dumpall --roles-only).
 
 
 
