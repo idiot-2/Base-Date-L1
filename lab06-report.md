@@ -137,13 +137,24 @@
 
 Продуктивність запитів порівняно за допомогою explain("executionStats"). Запит find({ pages: 96 }) без індексу виконувався повним скануванням колекції (COLLSCAN, переглянуто 10 документів для 2 результатів). Після створення індексу { pages: 1 } використовується IXSCAN, переглядається лише 2 документи. Через малий обсяг колекції час виконання в обох випадках менший за 1 мс, тому ефект індексу оцінено за кількістю переглянутих документів; на великих колекціях різниця зростає пропорційно їхньому розміру.
 
+---
+## Рівень 2
 
+### Крок 7. Агрегаційні запити
 
+<img width="736" height="408" alt="image" src="https://github.com/user-attachments/assets/f9aefa2b-57bd-4dce-9676-55cded227194" />
 
+<img width="849" height="454" alt="image" src="https://github.com/user-attachments/assets/bdd24ad6-d4d5-4043-a1a6-d48575b8ed0b" />
 
+<img width="857" height="576" alt="image" src="https://github.com/user-attachments/assets/94cecb18-c18c-4074-846d-caf0e76dce51" />
 
+<img width="751" height="411" alt="image" src="https://github.com/user-attachments/assets/981b98f9-999f-4cc2-a7b1-292a1856a603" />
 
+<img width="920" height="599" alt="image" src="https://github.com/user-attachments/assets/94ff36ac-2c0b-4393-8485-fe80784cdf58" />
 
+---
+
+Виконано агрегаційні запити з використанням pipeline. Підрахунок кількості книг за жанрами виконано етапами $unwind, $group з оператором $sum та $sort. Середню кількість сторінок за авторами обчислено оператором $avg в етапі $group. Групування за століттями виконано через $project з обчислюваним полем ($ceil, $divide) і $group з накопиченням унікальних авторів оператором $addToSet. Рейтинг користувачів за кількістю взятих книг побудовано через $project з оператором $size, $sort і $limit. Складний pipeline з п'яти етапів ($match, $unwind, $group, $sort, $limit) демонструє послідовну обробку даних.
 
 
 
