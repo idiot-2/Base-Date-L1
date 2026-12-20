@@ -12,26 +12,188 @@
 
 ## Рівень 1
 
----
 ### Крок 1. Встановлення MongoDB
 
 <img width="497" height="288" alt="image" src="https://github.com/user-attachments/assets/b7fac136-e013-481c-887d-f45f0c9772d7" />
 
+----
+
 <img width="288" height="41" alt="image" src="https://github.com/user-attachments/assets/07691d67-4abf-4da1-a016-5b55a4708e6d" />
 
+----
+
 Було завантажено та встановлено MongoDB Community Edition версії 9.0 з офіційного сайту, а також графічний клієнт MongoDB Compass, MongoDB Shell (mongosh) та MongoDB Database Tools. Службу MongoDB встановлено як сервіс Windows. Працездатність перевірено командами mongod --version та mongosh --version, підключення до сервера mongodb://localhost:27017 виконано через MongoDB Compass
+
 
 ---
 ### Крок 2. Аналіз продуктивності запитів
 
+
 ---
 ### Крок 3. Створення бази даних та колекцій
+
+<img width="263" height="101" alt="image" src="https://github.com/user-attachments/assets/1d33bc91-798f-4170-9a11-49aa59c3387d" />
+
+----
+
+<img width="577" height="510" alt="image" src="https://github.com/user-attachments/assets/dd7bed85-719a-4072-8cde-fa1ebd47b1c1" />
+
+----
+
+<img width="552" height="458" alt="image" src="https://github.com/user-attachments/assets/af9061dc-f643-40a7-a532-9561bb642661" />
+
+----
+
+<img width="293" height="159" alt="image" src="https://github.com/user-attachments/assets/b29ae16c-daba-49a7-bfd6-1a33d46cf721" />
+
+----
+
+Створено базу даних library з трьома колекціями: books, authors, users. Для колекції books задано правила валідації документів за допомогою $jsonSchema: обов'язкові поля title, author, publication_year, тип publication_year і pages — ціле число, genres — масив рядків, available — булеве значення. База даних і колекції створюються в MongoDB автоматично при першому зверненні, а попередню версію бази перед початком було видалено командою db.dropDatabase().
+
 
 ---
 ### Крок 4. Заповнення колекцій даними
 
+<img width="398" height="362" alt="image" src="https://github.com/user-attachments/assets/72aaa3c3-01f4-495c-bf9b-9e18c8a1aa76" />
+
+----
+
+<img width="394" height="362" alt="image" src="https://github.com/user-attachments/assets/807784c9-c46a-4f64-8d0d-9f8747648469" />
+
+----
+
+<img width="386" height="358" alt="image" src="https://github.com/user-attachments/assets/cf853a5d-1051-4a83-b35e-a1a455bf0919" />
+
+----
+
+<img width="890" height="242" alt="image" src="https://github.com/user-attachments/assets/46b37795-1367-4e85-9f41-8f54b2eeb7d9" />
+
+<img width="439" height="289" alt="image" src="https://github.com/user-attachments/assets/1af286a1-3676-4386-bcd9-bed260811c30" />
+
+----
+
+<img width="1549" height="345" alt="image" src="https://github.com/user-attachments/assets/ad3f7709-828c-415f-b700-bb456f50e2f2" />
+
+<img width="1558" height="340" alt="image" src="https://github.com/user-attachments/assets/368be178-ab5d-4f5a-bc33-eff8f0d53768" />
+
+<img width="1551" height="338" alt="image" src="https://github.com/user-attachments/assets/425f2be0-981a-41fd-8f4b-4aa7c2587c9c" />
+
+У кожну колекцію додано по 10 документів різної структури. Колекція authors містить прості поля та масив awards, колекція books — масив жанрів genres і вкладений документ publisher, колекція users — масив borrowed_books, поле з датою та вкладений документ address. Вставку виконано командою insertMany, кількість документів перевірено методом countDocuments().
+
+
 ---
 ### Крок 5. Виконання базових CRUD операцій
 
+#### 5.1. Create
+
+<img width="1365" height="546" alt="image" src="https://github.com/user-attachments/assets/92bd75c8-a440-47eb-a5b2-0c4ce32be44b" />
+
+#### 5.2. Read
+
+<img width="567" height="889" alt="image" src="https://github.com/user-attachments/assets/c4999311-0b30-47ae-b416-21cb2641857b" />
+
+<img width="677" height="220" alt="image" src="https://github.com/user-attachments/assets/53c8f3e5-254d-47f7-b955-d40a2627b268" />
+
+<img width="587" height="508" alt="image" src="https://github.com/user-attachments/assets/738400cd-3aa2-4b04-b16a-0571c4e75391" />
+
+<img width="559" height="359" alt="image" src="https://github.com/user-attachments/assets/c792aa27-eba3-4ccc-816b-69eac6369b1c" />
+
+<img width="996" height="652" alt="image" src="https://github.com/user-attachments/assets/7957a4d2-9884-47d9-b1f7-d8e37341335d" />
+
+<img width="565" height="93" alt="image" src="https://github.com/user-attachments/assets/f7a7eaf7-96f1-470b-9746-15a938efaabc" />
+
+<img width="973" height="312" alt="image" src="https://github.com/user-attachments/assets/b64a6884-8222-4cda-ba54-98436a21e9f0" />
+
+#### 5.3. Update
+
+<img width="587" height="188" alt="image" src="https://github.com/user-attachments/assets/126040de-ab2b-4fad-b13f-a2ee4f6d4e56" />
+
+<img width="1016" height="192" alt="image" src="https://github.com/user-attachments/assets/ea416097-5c48-402e-94b3-933a1495b303" />
+
+<img width="985" height="188" alt="image" src="https://github.com/user-attachments/assets/8320d914-03e9-417e-b36b-bcaf46aee00b" />
+
+<img width="691" height="192" alt="image" src="https://github.com/user-attachments/assets/accd3879-090f-44a1-b08c-2b3bd5ee03c2" />
+
+<img width="1323" height="524" alt="image" src="https://github.com/user-attachments/assets/681c7ea1-ad40-4cdf-83e9-21bea2b4db3c" />
+
+#### 5.4. Delete
+
+<img width="622" height="408" alt="image" src="https://github.com/user-attachments/assets/5d975faf-76ef-4c39-b607-3a087dcc534c" />
+
+----
+Виконано базові операції CRUD. Вставка: insertOne і insertMany для книг, insertOne для користувача. Читання: пошук за рівністю, порівнянням ($gt), входженням у масив, логічним оператором $or, регулярним виразом $regex, з проєкцією, сортуванням і обмеженням кількості результатів. Оновлення: $set для одного і кількох документів, $push для додавання елемента в масив ratings, $inc для лічильника. Видалення: deleteOne і deleteMany за умовою; для видалення використовувалися тимчасові документи з полем temp: true, щоб не змінювати основні дані. Результати кожної операції підтверджено скріншотами.
+
 ---
 ### Крок 6. Створення індексів
+
+| Запит | Без індексу | | | З індексом | | | |
+|---|---|---|---|---|---|---|---|
+| | Етап | Ключів | Документів | Етап | Індекс | Ключів | Документів |
+| `isbn = "978-966-03-4421-6"` | COLLSCAN | 0 | 10 | EXPRESS_IXSCAN | `isbn_1` | 1 | 1 |
+| `author = "Іван Франко"` | COLLSCAN | 0 | 10 | IXSCAN + FETCH | `author_1_publication_year_-1` | 2 | 2 |
+| `title = "Кобзар"` | COLLSCAN | 0 | 10 | IXSCAN + FETCH | `title_1` | 1 | 1 |
+
+----
+
+Продуктивність запитів порівняно за допомогою explain("executionStats"). Запит find({ pages: 96 }) без індексу виконувався повним скануванням колекції (COLLSCAN, переглянуто 10 документів для 2 результатів). Після створення індексу { pages: 1 } використовується IXSCAN, переглядається лише 2 документи. Через малий обсяг колекції час виконання в обох випадках менший за 1 мс, тому ефект індексу оцінено за кількістю переглянутих документів; на великих колекціях різниця зростає пропорційно їхньому розміру.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
