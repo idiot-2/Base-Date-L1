@@ -176,12 +176,23 @@
 ---
 ### Крок 9. Текстовий пошук
 
+<img width="732" height="47" alt="image" src="https://github.com/user-attachments/assets/78a7ba3c-d03a-438f-98a4-cffcf83add14" />
 
+----
 
+<img width="798" height="315" alt="image" src="https://github.com/user-attachments/assets/545688ae-8f3d-4401-90a3-4364ef64298e" />
 
+----
 
+<img width="1191" height="406" alt="image" src="https://github.com/user-attachments/assets/148f977f-5532-4323-a50e-15def1c0ba96" />
 
+----
 
+<img width="657" height="335" alt="image" src="https://github.com/user-attachments/assets/c3e36991-212d-4061-b164-730ff2067dca" />
+
+---
+
+Для повнотекстового пошуку створено текстовий індекс за полями title та description з параметром default_language: "none", оскільки української мови серед мов текстових індексів MongoDB немає. Виконано пошук за кількома ключовими словами, пошук точної фрази, пошук з виключенням слова та сортування за оцінкою релевантності textScore. Індекс не враховує словоформ: слово «Карпатах» не знаходиться за запитом «Карпати». Для повноцінної підтримки української морфології можна використати MongoDB Atlas Search з аналізатором lucene.ukrainian. Також у колекції може існувати лише один текстовий індекс.
 
 
 
