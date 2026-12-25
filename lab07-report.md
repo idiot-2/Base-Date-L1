@@ -221,35 +221,291 @@ db.createCollection("categories", {
 
 ---
 ### Крок 5. Розробка агрегаційних запитів
-```javascript
 
+```javascript
+> db.posts.aggregate([
+   { $match: { status: "published" } },
+   { $group: { _id: "$author.user_id", username: { $first: "$author.username" }, posts_count: { $sum: 1 }, total_views: { $sum: "$statistics.views" }, total_likes: { $sum: "$statistics.likes" } } },
+   { $sort: { posts_count: -1 } },
+   { $limit: 10 },
+   { $project: { _id: 0, author_id: "$_id", username: 1, posts_count: 1, total_views: 1, total_likes: 1, avg_views_per_post: { $divide: ["$total_views", "$posts_count"] } } }
+ ])
+ < {
+   username: 'user17',
+   posts_count: 9,
+   total_views: 2740,
+   total_likes: 497,
+   author_id: ObjectId('6b2bcd97a02ccb3f3f828047'),
+   avg_views_per_post: 304.44444444444446
+ }
+  {
+   username: 'user20',
+   posts_count: 8,
+   total_views: 3291,
+   total_likes: 392,
+   author_id: ObjectId('6b2bcd97a02ccb3f3f82804a'),
+   avg_views_per_post: 411.375
+ }
+...
 ```
 
 ```javascript
-
+> db.posts.aggregate([
+   { $match: { status: "published" } },
+   { $group: { _id: "$category.category_id", category_name: { $first: "$category.name" }, posts_count: { $sum: 1 }, total_views: { $sum: "$statistics.views" }, avg_likes: { $avg: "$statistics.likes" } } },
+   { $sort: { posts_count: -1 } },
+   { $project: { _id: 0, category_name: 1, posts_count: 1, total_views: 1, avg_likes: { $round: ["$avg_likes", 2] } } }
+ ])
+ {
+   category_name: 'Бази даних',
+   posts_count: 12,
+   total_views: 5900,
+   avg_likes: 55.08
+ }
+ {
+   category_name: 'Мобільні додатки',
+   posts_count: 7,
+   total_views: 3235,
+   avg_likes: 39.86
+ }
+...
 ```
 
 ```javascript
-
+> db.posts.aggregate([
+   { $match: { status: "published" } },
+   { $project: { title: 1, author: 1, comments_count: "$statistics.comments_count", views: "$statistics.views" } },
+   { $group: { _id: null, total_posts: { $sum: 1 }, total_comments: { $sum: "$comments_count" }, avg_comments_per_post: { $avg: "$comments_count" }, max_comments: { $max: "$comments_count" } } },
+   { $project: { _id: 0, total_posts: 1, total_comments: 1, avg_comments_per_post: { $round: ["$avg_comments_per_post", 2] }, max_comments: 1 } }
+ ])
+< {
+   total_posts: 50,
+   total_comments: 304,
+   max_comments: 8,
+   avg_comments_per_post: 6.08
+ }
 ```
 
 ```javascript
-
+> db.posts.aggregate([
+   { $match: { status: "published" } },
+   { $unwind: "$tags" },
+   { $group: { _id: "$tags", count: { $sum: 1 }, avg_views: { $avg: "$statistics.views" } } },
+   { $sort: { count: -1 } },
+   { $limit: 10 },
+   { $project: { _id: 0, tag: "$_id", posts_count: "$count", avg_views: { $round: ["$avg_views", 0] } } }
+ ])
+< {
+   tag: 'docker',
+   posts_count: 15,
+   avg_views: 437
+ }
+ {
+   tag: 'typescript',
+   posts_count: 12,
+   avg_views: 470
+ }
 ```
 
+Розроблено агрегаційні запити для статистики блог-системи. Рейтинг авторів побудовано етапами $match, $group (кількість постів, сумарні перегляди й вподобання за автором), $sort, $limit і $project з обчислюваним полем середньої кількості переглядів на пост. Популярність категорій визначено групуванням постів за category.category_id з підрахунком кількості постів, переглядів і середньої кількості вподобань. Статистику коментарів отримано групуванням усіх постів в одну групу (_id: null) з обчисленням загальної кількості коментарів ($sum), середньої на пост ($avg) та максимальної ($max). Додатково виконано розподіл постів за тегами через $unwind масиву tags. Оскільки авторів у системі 7, у рейтингу відображається не 10, а 7 рядків.
 
+---
+### Крок 6. Створення вебінтерфейсу
 
+<img width="398" height="52" alt="image" src="https://github.com/user-attachments/assets/a0e20aa2-5123-480f-ab85-3270cf83350e" />
 
+<img width="1133" height="940" alt="image" src="https://github.com/user-attachments/assets/26764d86-b41b-4696-9431-be9f74b8d17d" />
 
+<img width="744" height="877" alt="image" src="https://github.com/user-attachments/assets/1b1e42ec-ab04-4be5-85f7-ed72a0906760" />
 
+<img width="1079" height="768" alt="image" src="https://github.com/user-attachments/assets/f21f3a99-30ef-4da7-b513-9e9c31f87a01" />
 
+<img width="1911" height="339" alt="image" src="https://github.com/user-attachments/assets/58a512b3-29a7-470d-858d-5a00355a72ef" />
 
+Для відображення даних створено вебзастосунок на Node.js з фреймворком Express. Серверна частина (server.js) підключається до MongoDB за допомогою драйвера mongodb один раз під час запуску, а маршрут GET /api/posts повертає у форматі JSON до 50 опублікованих постів, відсортованих за датою створення. Клієнтська частина (public/index.html) на JavaScript завантажує дані через fetch, відображає список постів у вигляді карток (назва, автор, категорія, перегляди, короткий опис, теги) і показує детальну інформацію про пост з коментарями у модальному вікні. Реалізовано також пошук за назвою, описом і тегами. Текст, що надходить із бази, екранується перед вставкою в HTML, щоб запобігти XSS-атакам.
 
+---
+### Крок 7. Порівняльний аналіз
 
+```sql
+-- Для автоінкременту використовується GENERATED ... AS IDENTITY (сучасна заміна SERIAL)
+-- Таблиця користувачів
+CREATE TABLE users (
+    user_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username VARCHAR(30) UNIQUE NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW()
+);
 
+-- Таблиця категорій
+CREATE TABLE categories (
+    category_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR(50) UNIQUE NOT NULL,
+    slug VARCHAR(50) UNIQUE NOT NULL,
+    description TEXT
+);
 
+-- Таблиця постів
+CREATE TABLE posts (
+    post_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    slug VARCHAR(200) UNIQUE NOT NULL,
+    content TEXT NOT NULL,
+    excerpt TEXT,
+    user_id INT REFERENCES users(user_id),
+    category_id INT REFERENCES categories(category_id),
+    status VARCHAR(20) NOT NULL,
+    views INT DEFAULT 0,
+    likes INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    published_at TIMESTAMP
+);
 
+-- Таблиця тегів
+CREATE TABLE tags (
+    tag_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR(50) UNIQUE NOT NULL
+);
 
+-- Зв'язок постів і тегів
+CREATE TABLE post_tags (
+    post_id INT REFERENCES posts(post_id),
+    tag_id INT REFERENCES tags(tag_id),
+    PRIMARY KEY (post_id, tag_id)
+);
+
+-- Таблиця коментарів
+CREATE TABLE comments (
+    comment_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    post_id INT REFERENCES posts(post_id),
+    user_id INT REFERENCES users(user_id),
+    text TEXT NOT NULL,
+    status VARCHAR(20) DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Складний запит для отримання посту з коментарями
+SELECT
+    p.post_id,
+    p.title,
+    p.content,
+    u.username as author,
+    c.name as category,
+    array_agg(DISTINCT t.name) as tags,
+    COUNT(DISTINCT cm.comment_id) as comments_count
+FROM posts p
+JOIN users u ON p.user_id = u.user_id
+JOIN categories c ON p.category_id = c.category_id
+LEFT JOIN post_tags pt ON p.post_id = pt.post_id
+LEFT JOIN tags t ON pt.tag_id = t.tag_id
+LEFT JOIN comments cm ON p.post_id = cm.post_id
+WHERE p.status = 'published'
+GROUP BY p.post_id, u.username, c.name;
+```
+
+```json
+// Одна колекція з вбудованими даними
+{
+  _id: ObjectId("..."),
+  title: "Назва статті",
+  slug: "nazva-statti",
+  content: "Текст статті...",
+  excerpt: "Короткий опис...",
+  author: {
+    user_id: ObjectId("..."),
+    username: "ivan_developer",
+    avatar_url: "..."
+  },
+  category: {
+    category_id: ObjectId("..."),
+    name: "Веброзробка"
+  },
+  tags: ["mongodb", "nosql", "database"],
+  comments: [
+    {
+      comment_id: ObjectId("..."),
+      author: { user_id: ObjectId("..."), username: "maria" },
+      text: "Коментар...",
+      created_at: ISODate("2024-03-15")
+    }
+  ],
+  statistics: {
+    views: 542,
+    likes: 34,
+    comments_count: 5
+  },
+  status: "published",
+  created_at: ISODate("2024-03-10"),
+  published_at: ISODate("2024-03-10")
+}
+
+// Простий запит без JOIN
+db.posts.find({ status: "published" });
+```
+
+```javascript
+> show collections
+< categories
+  posts
+  users
+```
+
+```javascript
+> db.posts.findOne({ status: "published" }, { title: 1, author: 1, category: 1, tags: 1, "statistics.comments_count": 1, comments: { $slice: 1 } })
+< {
+    _id: ObjectId('6b2bcda1a02ccb3f3f828074'),
+    title: 'Стаття 32: Цікава тема про програмування',
+    author: {
+      user_id: ObjectId('6b2bcd97a02ccb3f3f82803e'),
+      username: 'user8',
+       avatar_url: 'https://api.dicebear.com/9.x/avataaars/svg?seed=7'
+    },
+    category: {
+      category_id: ObjectId('6b2bcd9da02ccb3f3f82804c'),
+      name: 'Мобільні додатки'
+    },
+    tags: [
+      'javascript'
+    ],
+    comments: [
+      {
+        comment_id: ObjectId('6b2bcdaaa02ccb3f3f82813e'),
+        author: {
+          user_id: ObjectId('6b2bcd97a02ccb3f3f82803e'),
+          username: 'user8'
+        },
+        text: 'Це коментар 1 до статті. Дуже цікава думка про тему.',
+        created_at: ISODate('2027-01-05T04:46:35.120Z'),
+        status: 'approved',
+        likes: 12
+      }
+    ],
+    statistics: {
+      comments_count: 6
+    }
+  }
+```
+
+### Порівняння реляційної та документної моделі
+
+Реляційна схема блог-системи потребує шести таблиць: `users`, `categories`, `posts`, `tags`, `post_tags` (проміжна таблиця зв'язку «багато до багатьох») та `comments`. Щоб отримати пост з автором, категорією, тегами та кількістю коментарів, потрібен запит з кількома `JOIN` і групуванням.
+
+У документній моделі використано три колекції: `users`, `posts`, `categories`. Теги зберігаються масивом у документі посту, коментарі вбудовані в нього ж, а дані автора й категорії частково продубльовано. Той самий результат отримується простим запитом `find()` без з'єднань, що підтверджено запитом до колекції `posts`.
+
+| Критерій | PostgreSQL | MongoDB |
+|---|---|---|
+| Кількість таблиць/колекцій | 6 таблиць | 3 колекції |
+| Складність запитів | Багато JOIN для складних вибірок | Прості `find()` для даних одного документа; `$lookup` для зв'язків між колекціями |
+| Продуктивність читання | Залежить від JOIN та індексів | Швидше для типових запитів, під які спроєктовано схему |
+| Продуктивність запису | Дані зберігаються в одному місці, оновлення простіші | Оновлення дубльованих даних зачіпає багато документів |
+| Гнучкість схеми | Строга, зміни через міграції | Гнучка; за потреби обмежується `$jsonSchema` |
+| Цілісність даних | FOREIGN KEY, CHECK, UNIQUE на рівні СУБД | `$jsonSchema`-валідація й унікальні індекси; зовнішніх ключів немає, посилання перевіряє застосунок |
+| Масштабованість | Переважно вертикальна | Горизонтальна через вбудований шардинг |
+| Консистентність | ACID-транзакції | ACID для операцій над одним документом; багатодокументні транзакції підтримуються |
+
+**Висновки.** Документна модель зручна для блогу, бо пост майже завжди читається разом із коментарями, тегами та автором: один запит замість п'яти з'єднань, а вбудовані лічильники не потрібно обчислювати при кожному читанні. Ціною є дублювання (ім'я автора й назва категорії зберігаються в кожному пості), тому зміна імені автора потребує оновлення всіх його постів, а за великої кількості коментарів вбудований масив може стати завеликим. Реляційна модель надійніша, коли важливі зовнішні ключі та цілісність, а дані мають складні зв'язки й часто змінюються. Наведені відмінності є загальними; вимірювань продуктивності на реляційній схемі в цій роботі не проводилося.
 
 
 
